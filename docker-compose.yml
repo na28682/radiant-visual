@@ -1,0 +1,26 @@
+# RADIANT-Visual: Docker Compose deployment (same layout as RADIANT-LLM's Docker_Executable)
+#
+#   ./start.sh                start in the background
+#   docker compose logs -f    follow logs
+#   docker compose down       stop
+#
+# Browser: http://localhost:8070
+#
+# Setup:
+#   1. cp .env.example .env and add a key (or use a local model, see .env.example)
+#   2. Set KB_DIR in .env to your Visual-Parser output folder (the one holding 01_chunks_kb.jsonl).
+#      RADIANT-LLM users: this is the same KB folder RADIANT-LLM reads.
+services:
+  radiant-visual:
+    build: .
+    image: radiant-visual:latest
+    container_name: radiant-visual
+    restart: unless-stopped
+    ports:
+      - "8070:8070"
+    env_file: .env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # reach Ollama / vLLM running on the host
+    volumes:
+      - "${KB_DIR:?set KB_DIR in .env}:/data:ro"
+      - "./out:/out"
