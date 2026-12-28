@@ -1,4 +1,4 @@
-"""OpenMC model exported by RADIANT-Visual: 17×17 PWR fuel lattice.
+"""OpenMC model exported by RADIANT-Visual: 17×17 PWR fuel assembly.
 The geometry is the drawn slice. Densities and compositions are TYPICAL VALUES, not from the papers: replace them before any calculation.
     python openmc_model.py        writes the model and draws the slice (needs OpenMC, docs.openmc.org)
 """
@@ -15,15 +15,10 @@ m["zircaloy"].add_element("Zr", 0.982, "wo")
 m["zircaloy"].add_element("Sn", 0.0145, "wo")
 m["zircaloy"].add_element("Fe", 0.0021, "wo")
 m["zircaloy"].add_element("Cr", 0.001, "wo")
-m["water"] = openmc.Material(name='Water, about 20 C')
-m["water"].set_density("g/cm3", 0.998)
-m["water"].add_element("H", 2, "ao")
-m["water"].add_element("O", 1, "ao")
 m["hot_water"] = openmc.Material(name='Water, PWR conditions')
 m["hot_water"].set_density("g/cm3", 0.74)
 m["hot_water"].add_element("H", 2, "ao")
 m["hot_water"].add_element("O", 1, "ao")
-m["water"].add_s_alpha_beta("c_H_in_H2O")
 m["hot_water"].add_s_alpha_beta("c_H_in_H2O")
 
 
@@ -39,12 +34,12 @@ def pin(layers):
 
 
 pins = {
-    'F': pin([('uo2', 0.4), ('zircaloy', 0.47)]),   # Fuel rod
-    'G': pin([('water', 0.56), ('zircaloy', 0.61)]),   # Control rod guide tube
-    'I': pin([('water', 0.56), ('zircaloy', 0.61)]),   # Instrument tube
+    'F': pin([('uo2', 0.41), ('zircaloy', 0.475)]),   # Fuel rod
+    'G': pin([('hot_water', 0.55), ('zircaloy', 0.605)]),   # Guide tube
+    'I': pin([('hot_water', 0.55), ('zircaloy', 0.605)]),   # Instrument tube
     ".": openmc.Universe(cells=[openmc.Cell(fill=m["hot_water"])]),
 }
-rows = ["FFFFFFFFFFFFFFFFF", "FFFFFFFFGFFFFFFFF", "FFFGFFFFFFFFFGFFF", "FFFFFFFFFFFFFFFFF", "FFFFFFFFGFFFFFFFF", "FGFFFFFFFFFFFFFGF", "FFFFFFFFGFFFFFFFF", "FFFFFFFFFFFFFFFFF", "GFGFGFGFIFGFGFGFG", "FFFFFFFFFFFFFFFFF", "FFFFFFFFGFFFFFFFF", "FGFFFFFFFFFFFFFGF", "FFFFFFFFGFFFFFFFF", "FFFFFFFFFFFFFFFFF", "FFFGFFFFFFFFFGFFF", "FFFFFFFFGFFFFFFFF", "FFFFFFFFFFFFFFFFF"]
+rows = ["FFFFFFFFFFFFFFFFF", "FFFFFFFFFFFFFFFFF", "FFFFFGFFGFFGFFFFF", "FFFGFFFFFFFFFGFFF", "FFFFFFFFFFFFFFFFF", "FFGFFGFFGFFGFFGFF", "FFFFFFFFFFFFFFFFF", "FFFFFFFFFFFFFFFFF", "FFGFFGFFIFFGFFGFF", "FFFFFFFFFFFFFFFFF", "FFFFFFFFFFFFFFFFF", "FFGFFGFFGFFGFFGFF", "FFFFFFFFFFFFFFFFF", "FFFGFFFFFFFFFGFFF", "FFFFFGFFGFFGFFFFF", "FFFFFFFFFFFFFFFFF", "FFFFFFFFFFFFFFFFF"]
 lattice = openmc.RectLattice()
 lattice.lower_left = (-10.71, -10.71)
 lattice.pitch = (1.26, 1.26)
@@ -58,7 +53,7 @@ model = openmc.Model(geometry=openmc.Geometry(root), materials=openmc.Materials(
 plot = openmc.Plot()
 plot.filename, plot.basis, plot.color_by = "slice", "xy", "material"
 plot.origin, plot.width, plot.pixels = (0, 0, 0), (21.42, 21.42), (1000, 1000)
-plot.colors = {m[k]: c for k, c in {'uo2': (217, 83, 74), 'zircaloy': (139, 151, 163), 'water': (191, 227, 247), 'hot_water': (159, 208, 238)}.items()}
+plot.colors = {m[k]: c for k, c in {'uo2': (217, 83, 74), 'zircaloy': (139, 151, 163), 'hot_water': (159, 208, 238)}.items()}
 model.plots = openmc.Plots([plot])
 
 if __name__ == "__main__":

@@ -26,7 +26,7 @@ Drawn to scale, each with an OpenMC script.
 | Slice | Files |
 |---|---|
 | ![TRIGA slice](screenshots/triga-core-slice.png) | [TRIGA core slice](models/triga-core-slice). The pitch, core map and vessel are assumed. |
-| ![PWR slice](screenshots/pwr-17x17-slice.png) | [17 by 17 PWR fuel assembly](models/pwr-17x17-slice). The pin pitch and diameters are assumed. **Known mistake:** the text says 264 fuel pins and 24 guide tubes, but the drawing and the OpenMC script have 266 and 22. |
+| ![PWR slice](screenshots/pwr-17x17-slice.png) | [17 by 17 PWR fuel assembly](models/pwr-17x17-slice). The pin pitch and diameters are assumed. The 264 fuel rods, 24 guide tubes and 1 instrument tube match the paper, and OpenMC draws the same slice from the script. |
 
 ## FLUX pictures
 

@@ -94,6 +94,20 @@ class Lattice(unittest.TestCase):
         self.assertIn("7 pins", core.render(p))
         compile(core.openmc_script(p), "model", "exec")
 
+    def test_pin_counts_are_checked(self):
+        tube = lambda name, n: {"name": name, "count": n, "layers": [{"material": "zircaloy", "r": 0.6}]}
+        p = {**copy.deepcopy(LATTICE), "shape": "square", "pitch": 1.26, "rows": "standard 17x17", "pins": {"F": tube("Fuel rod", 264), "G": tube("Guide tube", 24), "I": tube("Instrument tube", 1)},
+             "key_dims": [{"name": "Guide tubes", "as_written": "Twenty-four"}], "evidence": [{"status": "exact", "quote": "24 guide tubes"}]}
+        self.assertEqual(core.validate(p), [])
+        self.assertEqual((core.check_dims(p), p["key_dims"][0]["basis"]), ([], "paper"))
+        self.assertEqual([c["drawn"] for c in core.counts(p)], [264, 24, 1])
+        self.assertEqual(p["rows"], ["".join(r) for r in zip(*p["rows"])])     # the same from every side
+        self.assertEqual(p["rows"], p["rows"][::-1])
+        self.assertIn("matches the stated counts", page._model({"id": "l", **p}))
+        p["rows"][0] = "G" + p["rows"][0][1:]
+        self.assertIn("Guide tube: the map has 25, but the stated count is 24", " ".join(core.check_dims(p)))
+        self.assertIn("2 to look at", page._model({"id": "l", **p}))
+
     def test_impossible_lattices_are_refused(self):
         for change, word in (({"pitch": 3.0}, "wider than the pitch"), ({"rings": ["F", "FFFFF"]}, "not 6"), ({"coolant": "beer"}, "coolant"),
                              ({"vessel": {"shape": "circle", "size": 9, "wall": 1, "material": "ss304"}}, "do not fit")):

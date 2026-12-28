@@ -68,6 +68,7 @@ uv pip install --python .venv/bin/python ".[cad]"       # CadQuery, and the PDF 
 - **Model check.** The app measures the built solids: parts that overlap, parts that touch nothing, and dimensions that differ from the ones stated.
   Faults go back to the language model, for up to 4 tries in all. Anything left is listed under the model.
 - **Core and fuel slices.** Ask for a slice, lattice or pin layout and the app draws it to scale and gives an OpenMC script. This part does not need CadQuery.
+  The app counts the pins in the drawing and compares them with the counts stated in the papers. A standard 17 by 17 assembly uses the known guide tube positions.
   Material compositions in the script are typical values, not from the papers. Replace them before any calculation.
 - A dimension is marked "In the quotes" only when it is found in the quoted passages. The rest are listed as assumptions. A model is a starting point
   for an engineer: nothing about strength, heat, criticality or shielding has been analysed.

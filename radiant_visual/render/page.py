@@ -137,8 +137,13 @@ def _model(p):
     items = "".join(f"<li>{esc(x)}</li>" for x in p.get("imagined", []))
     made = f'<div class="made"><b>Assumptions, not from the papers</b><ul>{items}</ul></div>' if items else ""
     if p["type"] == "lattice":
+        got = [c for c in core.counts(p) if c["stated"] is not None]
+        bad = [c for c in got if c["stated"] != c["drawn"]]
+        say = "".join(f'<li>{esc(c["name"])}: {c["drawn"]} drawn, {c["stated"]} stated</li>' for c in bad or got)
+        check = (f'<div class="rev {"warn" if bad else "ok"}"><b>Pin count check: {str(len(bad)) + " to look at" if bad else "the drawing matches the stated counts"}</b>'
+                 f'<ul>{say}</ul></div>') if got else ""
         return (f'<div class="vis">{core.render(p)}</div><p class="files">{link("openmc_model.py", "OpenMC model (.py)")}'
-                f'<span>Its materials are typical values. Replace them before any calculation.</span></p>{_dims(p)}{made}')
+                f'<span>Its materials are typical values. Replace them before any calculation.</span></p>{check}{_dims(p)}{made}')
     facts = {f["name"]: f for f in m.get("facts", [])}
     rows = ""
     for i, x in enumerate(p["parts"]):

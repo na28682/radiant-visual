@@ -5,6 +5,7 @@ writes the script that makes it there. Lengths are cm, as in OpenMC.
 """
 import json
 import math
+import re
 
 from . import grounding
 from .render.svgkit import esc
@@ -29,15 +30,23 @@ MATERIALS = {
 }
 WITH_URANIUM = ("uo2", "uzrh", "umetal", "triso", "fuel_salt")
 
+# The usual Westinghouse 17 by 17 map: 264 fuel rods, 24 guide tubes, 1 instrument tube. OpenMC's own PWR assembly example uses the same positions.
+_A, _B, _C, _D = "F" * 17, "FFFFFGFFGFFGFFFFF", "FFFGFFFFFFFFFGFFF", "FFGFFGFFGFFGFFGFF"
+STANDARD_17 = [_A, _A, _B, _C, _A, _D, _A, _A, "FFGFFGFFIFFGFFGFF", _A, _A, _D, _A, _C, _B, _A, _A]
+_NOTE_17 = "Guide tube positions follow the standard Westinghouse 17 by 17 map, not the papers."
+
 DOC = '''Type "lattice", a horizontal slice through a reactor core or fuel assembly, exact and to scale:
 {"id": slug, "type": "lattice", "title": str, "caption": str, "shape": "square" | "hex", "pitch": number (cm, centre to centre),
- "pins": {"F": {"name": str, "layers": [{"material": key, "r": outer radius in cm}, ...] (from the centre outwards)}, ...}   (1 to 8 kinds, one-letter keys),
- "rows": ["FFGFF", ...] (square only: the map row by row from the top, one letter per position, all rows equally long, "." for no pin),
+ "pins": {"F": {"name": str, "count": number of these the papers state for the whole map, or null, "layers": [{"material": key, "r": outer radius in cm}, ...] (from the centre outwards)}, ...}   (1 to 8 kinds, one-letter keys),
+ "rows": ["FFGFF", ...] (square only: the map row by row from the top, one letter per position, all rows equally long, "." for no pin; for a standard
+   17 by 17 PWR assembly write "standard 17x17" instead and define exactly the pins F fuel rod, G guide tube and I instrument tube: the app knows the positions),
  "rings": ["C", "FFFFFF", "FFGFFFFFFFFF", ...] (hex only: from the centre outwards. Ring n after the centre has exactly 6n letters, clockwise from the top),
  "coolant": key (fills the space between pins), "enrichment": number (weight % U-235) or null,
  "vessel": {"shape": "circle" | "square", "size": inner diameter or width in cm, "wall": cm, "material": key} or null,
  "key_dims": [{"name": str, "as_written": str (number and unit as in the quote)}], "imagined": [str], "evidence": [...]}
 Material keys: ''' + ", ".join(MATERIALS) + '''.
+The app counts the pins in the map and compares them with "count". Never change a stated count to fit the map: correct the map.
+Liquid inside a tube is the same material as the coolant unless the papers say otherwise.
 Pins must not overlap: the largest diameter is at most the pitch. At most 25 rows or 13 rings. Use the papers' numbers; list the others under "imagined".'''
 
 
@@ -60,6 +69,9 @@ def validate(p):
             errs.append(f'pin "{k}": layers are missing')
             continue
         pin["name"] = str(pin.get("name") or k)[:60]
+        n = pin.get("count")
+        if n is not None and not (isinstance(n, int) and not isinstance(n, bool) and n >= 0):
+            errs.append(f'pin "{k}": count must be a whole number or null')
         for la in layers:
             if not isinstance(la, dict) or la.get("material") not in MATERIALS or not num(la.get("r")):
                 errs.append(f'pin "{k}": each layer needs a known material key and a radius')
@@ -71,6 +83,11 @@ def validate(p):
             errs.append(f'pin "{k}" is {2 * last:g} cm across, wider than the pitch of {p["pitch"]:g} cm')
     if p.get("coolant") not in MATERIALS:
         errs.append("coolant must be a known material key")
+    if p.get("shape") == "square" and "standard" in str(p.get("rows")).lower():
+        if set(pins) != {"F", "G", "I"}:
+            return errs + ["the standard 17x17 map needs exactly the pins F, G and I"]
+        p["rows"] = list(STANDARD_17)
+        p["imagined"] = [_NOTE_17] + [x for x in p.get("imagined") or [] if x != _NOTE_17]
     rows = p.get("rows" if p.get("shape") == "square" else "rings")
     if not isinstance(rows, list) or not rows or not all(isinstance(r, str) and r for r in rows):
         return errs + ["the map (rows or rings) is missing"]
@@ -119,15 +136,33 @@ def positions(p):
     return out
 
 
+_WORDS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split())}
+_TENS = {w: 10 * i for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
+_SPELLED = re.compile(r"\b(?:(" + "|".join(_TENS) + r")(?:[- ](" + "|".join(list(_WORDS)[1:10]) + r"))?|(" + "|".join(_WORDS) + r"))\b", re.I)
+
+
+def _numbers(text):
+    """Numbers in a text, with spelled-out ones ("twenty-four") as digits."""
+    return grounding.number_tokens(text) + [str(_WORDS[m[3].lower()] if m[3] else _TENS[m[1].lower()] + _WORDS.get((m[2] or "").lower(), 0))
+                                            for m in _SPELLED.finditer(str(text))]
+
+
+def counts(p):
+    """[{name, drawn, stated}] for every kind of pin. "stated" is None when no count was given."""
+    keys = [k for _, _, k in positions(p)]
+    return [{"name": pin["name"], "drawn": keys.count(k), "stated": pin.get("count")} for k, pin in p["pins"].items()]
+
+
 def check_dims(p):
+    """Mark where each dimension comes from, and return the pin counts that do not match the drawn map."""
     pool = set()
     for e in p.get("evidence", []):
         if e.get("status") in ("exact", "close"):
-            pool.update(grounding.number_tokens(e.get("quote", "")))
+            pool.update(_numbers(e.get("quote", "")))
     for d in p.get("key_dims", []):
-        nums = grounding.number_tokens(str(d["as_written"]))
+        nums = _numbers(d["as_written"])
         d["basis"] = "paper" if nums and all(n in pool for n in nums) else "assumed"
-    return []
+    return [f'{c["name"]}: the map has {c["drawn"]}, but the stated count is {c["stated"]}. Correct the map' for c in counts(p) if c["stated"] not in (None, c["drawn"])]
 
 
 def half_width(p):
