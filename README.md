@@ -5,7 +5,9 @@ It reads the output of the Visual Parser (`01_chunks_kb.jsonl`, `02_visuals_kb.j
 asks a model to describe the paper as a structured "visual spec", checks the spec against the paper's own text,
 and draws it as one self-contained HTML file. Python standard library only: nothing to install.
 
-Open `examples/1167010.html` to see what it produces.
+![Home screen](docs/gallery/screenshots/home.png)
+
+See the [gallery](docs/gallery/README.md) for test pictures and 3D models, or open `examples/1167010.html`.
 
 **About that example.** The sample spec for paper 1167010 was written by hand (by Claude, from the parsed text), not
 produced by a live model call. It shows what the renderer and the checker do. It does not show how well GPT or Gemini
