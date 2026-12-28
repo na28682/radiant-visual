@@ -91,7 +91,7 @@ class Store:
     def public(self, rec):
         """What the chat window needs."""
         keep = ("id", "question", "title", "answer", "grounding", "sources", "followups", "drawable", "engine")
-        return {**{k: rec.get(k) for k in keep}, "details": rec.get("details") or [], "page_url": f"/out/answer-{rec['id']}.html",
+        return {**{k: rec.get(k) for k in keep}, "details": rec.get("details") or [], "skills": rec.get("skills") or [], "radiant": rec.get("radiant"), "page_url": f"/out/answer-{rec['id']}.html",
                 "panels_html": [self.panel_html(rec, i) for i in range(len(rec["panels"]))],
                 "dense": [review.too_dense(p) if p.get("type") not in ("concept", "cad", "lattice") else "" for p in rec["panels"]],
                 "looks": [p.get("style") or "" for p in rec["panels"]], "drawn": [bool(p.get("illustration")) for p in rec["panels"]]}

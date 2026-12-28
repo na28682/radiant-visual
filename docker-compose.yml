@@ -24,3 +24,5 @@ services:
     volumes:
       - "${KB_DIR:?set KB_DIR in .env}:/data:ro"
       - "./out:/out"
+      # Optional: the RADIANT_LLM folder, for its domain skills and chats. Read only.
+      # - "/path/to/RADIANT_LLM:/radiant:ro"

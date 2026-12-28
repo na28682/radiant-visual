@@ -1,5 +1,8 @@
 # RADIANT-Visual
 
+**The visual companion to [RADIANT-LLM](https://github.com/SmartLabNuclear/RADIANT_LLM).** RADIANT-LLM answers questions about nuclear engineering papers in words, with
+citations. RADIANT-Visual turns the same papers, and RADIANT-LLM's own answers, into pictures, exact diagrams and 3D models.
+
 Turns a parsed research paper into a page of diagrams, charts and tables, with the source passage for every panel.
 It reads the output of the Visual Parser (`01_chunks_kb.jsonl`, `02_visuals_kb.jsonl`, `03_metadata_kb.jsonl`),
 asks a model to describe the paper as a structured "visual spec", checks the spec against the paper's own text,
@@ -56,6 +59,20 @@ Asking your own questions also needs a language model.
 How a question is answered: BM25 search over all passages and figure descriptions (`retrieve.py`) -> prompt with the top
 passages (`answer.py`) -> JSON reply -> validation and quote check (`spec.py`, `grounding.py`) -> one repair attempt ->
 panels drawn (`render/`). A prompt is about 2,000 tokens.
+
+## Working with RADIANT-LLM
+
+Both apps read the same Visual-Parser knowledge base. When the RADIANT_LLM folder is on the same computer, the **RADIANT-LLM** tab adds:
+
+- **Domain skills**: RADIANT-LLM's six skills (safety, security, safeguards, Gen IV reactors, digital twins, regulation) guide the language model here too.
+  Up to three that fit the request are used, and each answer names them. They are background only: they are never quoted, cited or used for numbers.
+  A skill file that no longer matches RADIANT-LLM's manifest is not used. "Full context" and "Chat only" work as they do there.
+- **Turn an answer into a visual**: lists recent RADIANT-LLM answers that cite papers. Choosing one uses its text as context and starts from the papers it cited.
+  What is drawn is still checked against the papers, not against the answer.
+- The light and dark themes use RADIANT-LLM's colours.
+
+The folder is found at `~/RADIANT_LLM`, or set `RADIANT_LLM_DIR`. It is only read, never changed, and its skill text is not part of this repository.
+The skills and the chosen answer are sent to whichever language model you pick, so choose a local one to keep them on your machine.
 
 ## Build in 3D
 
@@ -206,7 +223,7 @@ unsupported numbers (hallucination), and a reviewer's check of each diagram agai
 
 ```
 Dockerfile  docker-compose.yml  .env.example  start.sh  pyproject.toml  LICENSE (Apache-2.0)
-radiant_visual/   env.py bfl.py illustrate.py looks.py kb.py retrieve.py answer.py demo.py chat_server.py chat_ui.py library.py rag.py imagine.py brief.py review.py callouts.py build.py cad.py cadworker.py core.py viewer.py pages.py store.py grounding.py spec.py extract.py llm.py cli.py server.py
+radiant_visual/   env.py bfl.py illustrate.py looks.py kb.py retrieve.py answer.py demo.py chat_server.py chat_ui.py library.py rag.py imagine.py companion.py brief.py review.py callouts.py build.py cad.py cadworker.py core.py viewer.py pages.py store.py grounding.py spec.py extract.py llm.py cli.py server.py
                   render/{flow,venn,bars,page,svgkit}.py
 examples/         1167010.spec.json  1167010.html  build_sample_spec.py
 tests/            python3 -m unittest discover -s tests

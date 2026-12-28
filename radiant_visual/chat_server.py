@@ -7,7 +7,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import answer as ans, bfl, brief, build, cad, demo as demomod, env, illustrate, imagine, llm as llmmod, looks, rag, review
+from . import answer as ans, bfl, brief, build, cad, companion, demo as demomod, env, illustrate, imagine, llm as llmmod, looks, rag, review
 from .chat_ui import UI
 from .viewer import VIEWER
 from .library import Shelf
@@ -71,6 +71,9 @@ def serve(dirs, port, out_dir, host="127.0.0.1"):
             if path == "/api/figures":
                 src = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("source", [""])[0]
                 return self._json(200, shelf.current.figures(src))
+            if path == "/api/companion":
+                env.refresh()
+                return self._json(200, companion.describe())
             if path == "/api/models":
                 env.refresh()
                 try:
@@ -136,6 +139,11 @@ def serve(dirs, port, out_dir, host="127.0.0.1"):
             if not lib.papers:
                 raise ValueError("Choose a paper database under Sources first.")
             hist = [{"q": str(h.get("q", ""))[:300], "a": str(h.get("a", ""))[:600]} for h in body.get("history", [])[-3:]]
+            if body.get("radiant"):         # continue an answer from RADIANT-LLM: its text is the context, and its papers are searched first
+                t = companion.turn(body["radiant"])
+                own = set(t["cited"]) & lib.known
+                sources = (own if sources is None else own & sources) or sources
+                hist = [{"q": t["q"][:600], "a": t["a"][:3500]}]
             return question, provider, str(body.get("model") or "")[:80], lib, sources, hist, lib.searcher(body.get("engine", "langchain"))
 
         def _plan(self, body):
@@ -144,7 +152,7 @@ def serve(dirs, port, out_dir, host="127.0.0.1"):
             mode = body.get("mode")
             if provider == "demo" and mode != "imagine":    # the prepared questions are already specific
                 return 200, {"restate": "", "questions": [], "output": brief.wording(question) or "flux", "look": brief.named_look(question), "note": ""}
-            fn = None if provider == "demo" else get_llm(provider, model, index is not lib.index)
+            fn = None if provider == "demo" else companion.guided(get_llm(provider, model, index is not lib.index), question, self._skills(body))[0]
             hits = index.search(question, k=8, sources=sources, per_source=3) if fn else []
             return 200, brief.plan(fn, question, hits, mode, hist)
 
@@ -152,21 +160,33 @@ def serve(dirs, port, out_dir, host="127.0.0.1"):
             question, provider, model, lib, sources, hist, index = self._request(body)
             langchain = index is not lib.index
             details = brief.clean_details(body.get("details"))
+            guide = []
+            def model_fn():
+                fn, names = companion.guided(get_llm(provider, model, langchain), question, self._skills(body))
+                guide.extend(names)
+                return fn
             if body.get("mode") == "build":
-                fn = None if provider == "demo" else get_llm(provider, model, langchain)
+                fn = None if provider == "demo" else model_fn()
                 out = build.make(lib, fn, question, models_dir, hist, sources=sources, provider=provider, model=model, index=index, details=details)
             elif body.get("mode") == "imagine":
-                fn = None if provider == "demo" else get_llm(provider, model, langchain)
+                fn = None if provider == "demo" else model_fn()
                 out = imagine.imagine(lib, fn, question, hist, sources=sources, style=self._look(body), provider=provider, model=model,
                                       index=index, details=details)
             else:
-                out = ans.ask(lib.kb, index, lib.checker, get_llm(provider, model, langchain), question, hist,
+                out = ans.ask(lib.kb, index, lib.checker, get_llm(provider, model) if provider == "demo" else model_fn(), question, hist,
                               sources=sources, provider=provider, model=model, details=details)
             for p in out["panels"]:
                 p["style"] = self._look(body)
             out["engine"] = "langchain" if langchain else "builtin"
             out["details"] = details
+            out["skills"] = guide
+            if body.get("radiant"):
+                out["radiant"] = {"q": hist[0]["q"], "cited": sorted(set(companion.turn(body["radiant"])["cited"]) & lib.known)}
             return self._saved(out)
+
+        @staticmethod
+        def _skills(body):
+            return [str(x) for x in body["skills"]] if isinstance(body.get("skills"), list) else None
 
         @staticmethod
         def _look(body):
